@@ -284,6 +284,10 @@
       <span>t/m</span>
       <select id="wk-to"></select>
     </div>
+    <div class="wk-filter" id="vak-filter">
+      <span>Vak</span>
+      <select id="vak-sel" style="max-width:170px"><option value="">Alle vakken</option></select>
+    </div>
     <button class="wk-last-btn" id="wk-last-btn" style="display:none" onclick="selectLatestWeek()">Laatste week</button>
     <div class="period" id="period-label">—</div>
   </div>
@@ -422,6 +426,12 @@ function getDocenten(lesgroepCode, vak) {
 
 // ─── State ───────────────────────────────────────────────────────────────────
 let allRows     = null;
+let vakFilter   = '';   // '' = alle vakken, anders de vaknaam uit VAKKEN
+
+// Rijen na toepassing van de vakselector
+function dataRows() {
+  return vakFilter ? allRows.filter(r => (VAKKEN[r.vak] || r.vak) === vakFilter) : allRows;
+}
 let allWeekMeta = null;
 let wkFrom      = 0;
 let wkTo        = 9999;
@@ -493,7 +503,7 @@ function weekStats(row, from, to) {
 
 // ─── Aggregaties ─────────────────────────────────────────────────────────────
 function buildLeerjaarData() {
-  const ja = allRows.filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak));
+  const ja = dataRows().filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak));
   const ljs = {};
   ja.forEach(r => {
     const ws = weekStats(r, wkFrom, wkTo);
@@ -519,7 +529,7 @@ function buildLeerjaarData() {
 
 function buildAfdelingData() {
   const AFD_ORDER = ['Brugklas','HAVO onderbouw','VWO onderbouw','HAVO bovenbouw','VWO bovenbouw'];
-  const ja = allRows.filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak));
+  const ja = dataRows().filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak));
   const afds = {};
   ja.forEach(r => {
     const afd = getAfdeling(r.afdeling);
@@ -546,7 +556,7 @@ function buildAfdelingData() {
 }
 
 function buildLeerjaarDataForAfdeling(afdelingName) {
-  const ja = allRows.filter(r =>
+  const ja = dataRows().filter(r =>
     getAfdeling(r.afdeling) === afdelingName && r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak)
   );
   const ljs = {};
@@ -565,7 +575,7 @@ function buildLeerjaarDataForAfdeling(afdelingName) {
 
 function buildVakDataForAfdeling(afdelingName, leerjaar) {
   const map = {};
-  allRows.filter(r =>
+  dataRows().filter(r =>
     getAfdeling(r.afdeling) === afdelingName && r.leerjaar === leerjaar &&
     r.lesgroep && !isExcluded(r.vak)
   ).forEach(r => {
@@ -589,7 +599,7 @@ function buildVakDataForAfdeling(afdelingName, leerjaar) {
 
 function buildLesgroepDataForAfdeling(afdelingName, leerjaar, vaknaam) {
   const map = {};
-  allRows.filter(r => {
+  dataRows().filter(r => {
     if (!r.lesgroep) return false;
     if (r.leerjaar !== leerjaar) return false;
     if (isExcluded(r.vak)) return false;
@@ -628,7 +638,7 @@ function buildLesgroepDataForAfdeling(afdelingName, leerjaar, vaknaam) {
 
 function buildVakDataForLeerjaar(leerjaar) {
   const map = {};
-  allRows.filter(r => r.leerjaar === leerjaar && r.lesgroep && !isExcluded(r.vak)).forEach(r => {
+  dataRows().filter(r => r.leerjaar === leerjaar && r.lesgroep && !isExcluded(r.vak)).forEach(r => {
     const naam = VAKKEN[r.vak] || r.vak;
     if (!map[naam]) map[naam] = { naam, geroosterd: 0, gegeven: 0, uitval_ll: 0, uitval_doc: 0, uitval_plan: 0, uitval_reden: 0 };
     const ws = weekStats(r, wkFrom, wkTo);
@@ -651,7 +661,7 @@ function buildVakDataForLeerjaar(leerjaar) {
 
 function buildAllVakData() {
   const map = {};
-  allRows.filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak)).forEach(r => {
+  dataRows().filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak)).forEach(r => {
     const naam = VAKKEN[r.vak] || r.vak;
     const key  = `${r.leerjaar}__${naam}`;
     if (!map[key]) map[key] = { naam, lj: r.leerjaar, geroosterd: 0, gegeven: 0, uitval_ll: 0, uitval_doc: 0, uitval_plan: 0, uitval_reden: 0 };
@@ -676,7 +686,7 @@ function buildAllVakData() {
 
 function buildLesgroepData(leerjaar, vaknaam) {
   const map = {};
-  allRows.filter(r => {
+  dataRows().filter(r => {
     if (!r.lesgroep) return false;
     if (r.leerjaar !== leerjaar) return false;
     if (isExcluded(r.vak)) return false;
@@ -755,7 +765,7 @@ function finishAgg(list) {
 
 function buildKlasData() {
   const map = {};
-  allRows.filter(r => !isExcluded(r.vak)).forEach(r => {
+  dataRows().filter(r => !isExcluded(r.vak)).forEach(r => {
     const klas = getKlas(r);
     if (!klas) return;
     if (!map[klas]) map[klas] = emptyAgg({ klas, leerjaar: r.leerjaar, afdeling: getAfdeling(r.afdeling) });
@@ -766,7 +776,7 @@ function buildKlasData() {
 
 function buildVakDataForKlas(klas) {
   const map = {};
-  allRows.filter(r => !isExcluded(r.vak) && getKlas(r) === klas).forEach(r => {
+  dataRows().filter(r => !isExcluded(r.vak) && getKlas(r) === klas).forEach(r => {
     const naam = VAKKEN[r.vak] || r.vak;
     if (!map[naam]) map[naam] = emptyAgg({ naam, docenten: [] });
     map[naam].docenten.push(...getDocenten(r.lesgroep, r.vak));
@@ -847,6 +857,7 @@ function updatePeriodLabel() {
     wkFrom === 0 && toIdx === allWeekMeta.length - 1
       ? `t/m week ${t.wk} (${t.jaar})`
       : `wk${String(f.wk).padStart(2,'0')} (${f.jaar}) – wk${String(t.wk).padStart(2,'0')} (${t.jaar})`;
+  if (vakFilter) document.getElementById('period-label').textContent += ` · ${vakFilter}`;
 }
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
@@ -915,7 +926,7 @@ function setOverviewMode(mode) {
 
 function renderOverview(dash) {
   const ljs   = buildLeerjaarData();
-  const ljNrs = Object.keys(ljs).map(Number).sort();
+  const ljNrs = Object.keys(ljs).map(Number).filter(lj => ljs[lj].geroosterd > 0).sort();
 
   // Toggle
   let html = `
@@ -968,7 +979,7 @@ function renderOverview(dash) {
       <div class="footer-note">Klasfilter geldt alleen voor de onderbouw. Lessen in clustergroepen (bijv. Natuurkunde 3vp.na1, Biologie 1vp.bip1) zijn niet aan één klas toe te wijzen en tellen hier niet mee.</div>`;
   } else if (overviewMode === 'afdeling') {
     // ── Afdeling-kaarten ─────────────────────────────────────────────────
-    const afdelingen = buildAfdelingData();
+    const afdelingen = buildAfdelingData().filter(d => d.geroosterd > 0);
     html += `<div class="section-title">Realisatie per afdeling</div><div class="cards">`;
     afdelingen.forEach(d => {
       const r  = d.geroosterd > 0 ? d.gegeven / d.geroosterd * 100 : 0;
@@ -1055,7 +1066,7 @@ function renderOverview(dash) {
   // Footer
   const totG   = ljNrs.reduce((s, lj) => s + ljs[lj].geroosterd, 0);
   const totGeg = ljNrs.reduce((s, lj) => s + ljs[lj].gegeven, 0);
-  html += `<div class="footer-note">Bron: Zermelo-export · ${allRows.filter(r=>r.leerjaar>0&&r.lesgroep&&!isExcluded(r.vak)).length} rijen · Totaal geroosterd: ${totG.toLocaleString('nl')} · Gegeven: ${totGeg.toLocaleString('nl')}</div>`;
+  html += `<div class="footer-note">Bron: Zermelo-export · ${dataRows().filter(r=>r.leerjaar>0&&r.lesgroep&&!isExcluded(r.vak)).length} rijen · Totaal geroosterd: ${totG.toLocaleString('nl')} · Gegeven: ${totGeg.toLocaleString('nl')}</div>`;
 
   dash.innerHTML = html;
 
@@ -1488,6 +1499,25 @@ function setupWeekFilter() {
   toSel.addEventListener('change',   onFilter);
 }
 
+// ─── Vakselector ─────────────────────────────────────────────────────────────
+function setupVakFilter() {
+  const sel = document.getElementById('vak-sel');
+  const namen = [...new Set(allRows
+    .filter(r => r.leerjaar > 0 && r.lesgroep && !isExcluded(r.vak) && r.raw_geroosterd > 0)
+    .map(r => VAKKEN[r.vak] || r.vak))].sort((a, b) => a.localeCompare(b, 'nl'));
+  sel.innerHTML = '<option value="">Alle vakken</option>' +
+    namen.map(n => `<option value="${n.replace(/"/g,'&quot;')}">${n}</option>`).join('');
+  vakFilter = '';
+  sel.value = '';
+  document.getElementById('vak-filter').style.display = 'flex';
+  sel.onchange = () => {
+    vakFilter = sel.value;
+    // In een vak-detailweergave springt de weergave mee naar het gekozen vak
+    if (vakFilter && (navState.view === 'vak' || navState.view === 'afdeling-vak')) navState.vak = vakFilter;
+    navigate(navState.view, navState.leerjaar, navState.vak, navState.afdeling, navState.klas);
+  };
+}
+
 // ─── Event delegation ─────────────────────────────────────────────────────────
 document.getElementById('dashboard').addEventListener('click', function(e) {
   // Klikbare tabelrij
@@ -1511,6 +1541,7 @@ function initDashboard(text) {
   wkTo        = weekMeta.length - 1;
 
   setupWeekFilter();
+  setupVakFilter();
 
   document.getElementById('upload-zone').style.display = 'none';
   document.getElementById('dashboard').style.display   = 'block';
