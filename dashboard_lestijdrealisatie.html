@@ -464,6 +464,11 @@ function parseCSV(text) {
       uitval_reden: parseInt(f[15]) || 0
     });
   }
+  // Vakantieweek = een week die in de export voor álle rijen leeg is (niets geroosterd).
+  weekMeta.forEach((w, i) => {
+    w.vakantie = rows.length > 0 && rows.every(r => r.weekVals[i] === null);
+    if (w.vakantie) w.label += ' (vakantie)';
+  });
   return { rows, weekMeta };
 }
 
@@ -853,6 +858,16 @@ function navigate(view, leerjaar, vak, afdeling, klas) {
   dash.innerHTML = '';
   if (trendChart) { trendChart.destroy(); trendChart = null; }
   ROW_REGISTRY.length = 0;
+
+  // Alleen vakantieweken geselecteerd → geen lessen, dus ook geen uitval
+  const toIdx = Math.min(wkTo, allWeekMeta.length - 1);
+  if (allWeekMeta.slice(wkFrom, toIdx + 1).every(w => w.vakantie)) {
+    dash.innerHTML = `<div class="chart-container" style="padding:32px;text-align:center;color:#777">
+      <div style="font-size:1.1rem;font-weight:600;margin-bottom:6px">Vakantie — geen lessen geroosterd</div>
+      <div style="font-size:0.85rem">In de gekozen periode stond niets op het rooster, dus er is ook geen uitval. Kies een andere week in het weekfilter.</div>
+    </div>`;
+    return;
+  }
 
   if      (view === 'overview')        renderOverview(dash);
   else if (view === 'leerjaar')        renderLeerjaar(dash, leerjaar);
@@ -1451,7 +1466,7 @@ function setupWeekFilter() {
   toSel.innerHTML   = '';
 
   allWeekMeta.forEach((w, i) => {
-    const label = `wk${String(w.wk).padStart(2,'0')} (${w.jaar})`;
+    const label = `wk${String(w.wk).padStart(2,'0')} (${w.jaar})${w.vakantie ? ' – vakantie' : ''}`;
     [fromSel, toSel].forEach(sel => {
       const o = document.createElement('option');
       o.value = i; o.textContent = label; sel.appendChild(o);
